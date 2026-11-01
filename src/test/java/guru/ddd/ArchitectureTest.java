@@ -1,4 +1,4 @@
-//: com.tecsys.elite.coordinator.ArchitectureTest.java
+//: guru.ddd.ArchitectureTest.java
 
 package guru.ddd;
 
@@ -27,9 +27,12 @@ class ArchitectureTest {
     static final ArchTests DOMAIN_RULES = ArchTests.in(DomainRules.class);
 
     @ArchTest
+    static final ArchTests DDD_RULES = ArchTests.in(DddRules.class);
+
+    @ArchTest
     static final ArchTests CODING_RULES = ArchTests.in(CodingRules.class);
 
     @ArchTest
     static final ArchTests CYCLE_CHECK = ArchTests.in(CycleChecks.class);
 
-} /// :~
+}
