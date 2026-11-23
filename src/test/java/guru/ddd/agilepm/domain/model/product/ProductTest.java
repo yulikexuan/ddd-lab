@@ -33,7 +33,7 @@ class ProductTest {
     class Equality_By_Identity {
 
         @Test
-        void Exposes_The_Identity_It_Was_Created_With() {
+        void exposes_The_Identity_It_Was_Created_With() {
 
             // Given
             ProductId id = newProductId();
@@ -46,7 +46,7 @@ class ProductTest {
         }
 
         @Test
-        void Same_Identity_Means_Same_Product_Even_When_State_Differs() {
+        void same_Identity_Means_Same_Product_Even_When_State_Differs() {
 
             // Given
             ProductId id = newProductId();
@@ -60,7 +60,7 @@ class ProductTest {
         }
 
         @Test
-        void Different_Identity_Means_Different_Product_Even_When_State_Matches() {
+        void different_Identity_Means_Different_Product_Even_When_State_Matches() {
 
             // When
             Product one = Product.of(newProductId(), "Scrum Board");
@@ -77,7 +77,7 @@ class ProductTest {
     class Invariants {
 
         @Test
-        void Trims_The_Name() {
+        void trims_The_Name() {
 
             // When
             Product product = Product.of(newProductId(), "  Scrum Board  ");
@@ -87,7 +87,7 @@ class ProductTest {
         }
 
         @Test
-        void Accepts_A_Name_Of_Exactly_100_Characters() {
+        void accepts_A_Name_Of_Exactly_100_Characters() {
 
             // When
             Product product = Product.of(newProductId(),
@@ -98,7 +98,7 @@ class ProductTest {
         }
 
         @Test
-        void Rejects_A_Name_Longer_Than_100_Characters() {
+        void rejects_A_Name_Longer_Than_100_Characters() {
 
             // When / Then
             assertThatIllegalArgumentException()
@@ -110,7 +110,7 @@ class ProductTest {
 
         @ParameterizedTest
         @ValueSource(strings = { "", " ", "\t\n" })
-        void Rejects_A_Blank_Name(String blank) {
+        void rejects_A_Blank_Name(String blank) {
 
             // When / Then
             assertThatIllegalArgumentException()
@@ -119,7 +119,7 @@ class ProductTest {
         }
 
         @Test
-        void Rejects_A_Missing_Identity() {
+        void rejects_A_Missing_Identity() {
 
             // When / Then
             assertThatNullPointerException()
@@ -127,7 +127,7 @@ class ProductTest {
         }
 
         @Test
-        void Rejects_A_Null_Name() {
+        void rejects_A_Null_Name() {
 
             // When / Then
             assertThatNullPointerException()

@@ -5,24 +5,22 @@ package guru.ddd;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
-import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 
-@AnalyzeClasses(packages = "guru.ddd")
 class DomainRules {
 
     @ArchTest
-    public static final ArchRule DOMAIN_ACCESSING_RULE = noClasses()
+    public static final ArchRule DOMAIN_MODEL_MUST_NOT_DEPEND_ON_OUTER_LAYERS = noClasses()
             .that()
             .resideInAnyPackage("guru.ddd.*.domain.model..")
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(
-                    "guru.ddd.*.domain.repository..",
-                    "guru.ddd.*.domain.service..")
-            .because("Domain model should always be the core of the whole application.")
-            .allowEmptyShould(true);
+                    "guru.ddd.*.application..",
+                    "guru.ddd.*.port..")
+            .because("the domain model is the core; package-based, so it also covers unannotated "
+                    + "and sub-package types that ensureHexagonal skips.");
 
 }

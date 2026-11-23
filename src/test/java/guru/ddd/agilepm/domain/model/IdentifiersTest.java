@@ -56,7 +56,7 @@ class IdentifiersTest {
 
     @ParameterizedTest
     @MethodSource("idTypes")
-    void Of_Keeps_The_Uuid_As_Its_Id(IdType type) {
+    void of_Keeps_The_Uuid_As_Its_Id(IdType type) {
 
         // Given
         UUID uuid = UUID.randomUUID();
@@ -70,7 +70,7 @@ class IdentifiersTest {
 
     @ParameterizedTest
     @MethodSource("idTypes")
-    void Accepts_A_Canonical_Uuid_In_Any_Case(IdType type) {
+    void accepts_A_Canonical_Uuid_In_Any_Case(IdType type) {
 
         // Given
         String upper = "123E4567-E89B-12D3-A456-426614174000";
@@ -84,7 +84,7 @@ class IdentifiersTest {
 
     @ParameterizedTest
     @MethodSource("idTypes")
-    void Two_Ids_With_The_Same_Value_Are_Equal(IdType type) {
+    void two_Ids_With_The_Same_Value_Are_Equal(IdType type) {
 
         // Given
         UUID uuid = UUID.randomUUID();
@@ -101,14 +101,14 @@ class IdentifiersTest {
 
     @ParameterizedTest
     @MethodSource
-    void Rejects_A_Non_Canonical_Uuid(IdType type, String value) {
+    void rejects_A_Non_Canonical_Uuid(IdType type, String value) {
 
         // When / Then
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> type.fromString().apply(value));
     }
 
-    static Stream<Arguments> Rejects_A_Non_Canonical_Uuid() {
+    static Stream<Arguments> rejects_A_Non_Canonical_Uuid() {
         return idTypes().flatMap(type -> NON_CANONICAL.stream()
                 .map(value -> argumentSet(
                         "%s \"%s\"".formatted(type.getName(), value),
@@ -118,7 +118,7 @@ class IdentifiersTest {
 
     @ParameterizedTest
     @MethodSource("idTypes")
-    void Rejects_Null(IdType type) {
+    void rejects_Null(IdType type) {
 
         // When / Then
         assertThatNullPointerException()

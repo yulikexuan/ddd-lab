@@ -49,7 +49,7 @@ class BacklogItemTest {
     class Equality_By_Identity {
 
         @Test
-        void Exposes_The_Identity_And_The_Product_It_Was_Created_With() {
+        void exposes_The_Identity_And_The_Product_It_Was_Created_With() {
 
             // Given
             BacklogItemId id = newBacklogItemId();
@@ -64,7 +64,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Same_Identity_Means_Same_BacklogItem_Even_When_State_Differs() {
+        void same_Identity_Means_Same_BacklogItem_Even_When_State_Differs() {
 
             // Given
             BacklogItemId id = newBacklogItemId();
@@ -78,7 +78,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Different_Identity_Means_Different_BacklogItem_Even_When_State_Matches() {
+        void different_Identity_Means_Different_BacklogItem_Even_When_State_Matches() {
 
             // Given
             ProductId productId = newProductId();
@@ -102,7 +102,7 @@ class BacklogItemTest {
     class Invariants {
 
         @Test
-        void Trims_The_Summary() {
+        void trims_The_Summary() {
 
             // When
             BacklogItem item = BacklogItem.create(newBacklogItemId(),
@@ -114,7 +114,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Accepts_A_Summary_Of_Exactly_100_Characters() {
+        void accepts_A_Summary_Of_Exactly_100_Characters() {
 
             // When
             BacklogItem item = BacklogItem.create(newBacklogItemId(),
@@ -126,7 +126,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_A_Summary_Longer_Than_100_Characters() {
+        void rejects_A_Summary_Longer_Than_100_Characters() {
 
             // When / Then
             assertThatIllegalArgumentException()
@@ -138,7 +138,7 @@ class BacklogItemTest {
 
         @ParameterizedTest
         @ValueSource(strings = { "", " ", "\t\n" })
-        void Rejects_A_Blank_Summary(String blank) {
+        void rejects_A_Blank_Summary(String blank) {
 
             // When / Then
             assertThatIllegalArgumentException()
@@ -149,7 +149,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_Missing_Arguments() {
+        void rejects_Missing_Arguments() {
 
             // When / Then
             assertThatNullPointerException().isThrownBy(
@@ -169,7 +169,7 @@ class BacklogItemTest {
     class Tasks {
 
         @Test
-        void A_New_BacklogItem_Has_No_Tasks() {
+        void a_New_BacklogItem_Has_No_Tasks() {
 
             // When
             BacklogItem item = newBacklogItem();
@@ -179,7 +179,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Defining_Tasks_Adds_Them_In_Order() {
+        void defining_Tasks_Adds_Them_In_Order() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -196,7 +196,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_A_Task_Id_That_Is_Already_Defined() {
+        void rejects_A_Task_Id_That_Is_Already_Defined() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -211,7 +211,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Renaming_A_Task_Keeps_Its_Identity() {
+        void renaming_A_Task_Keeps_Its_Identity() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -229,7 +229,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_Renaming_An_Unknown_Task() {
+        void rejects_Renaming_An_Unknown_Task() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -241,7 +241,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Tasks_Cannot_Be_Changed_From_Outside() {
+        void tasks_Cannot_Be_Changed_From_Outside() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -256,7 +256,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Tasks_With_The_Same_Identity_Are_Equal() {
+        void tasks_With_The_Same_Identity_Are_Equal() {
 
             // Given
             TaskId taskId = newTaskId();
@@ -270,7 +270,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_A_Task_Name_Longer_Than_100_Characters() {
+        void rejects_A_Task_Name_Longer_Than_100_Characters() {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -290,7 +290,7 @@ class BacklogItemTest {
 
         @ParameterizedTest
         @ValueSource(strings = { "", " ", "\t\n" })
-        void Rejects_A_Blank_Task_Name(String blank) {
+        void rejects_A_Blank_Task_Name(String blank) {
 
             // Given
             BacklogItem item = newBacklogItem();
@@ -307,7 +307,7 @@ class BacklogItemTest {
         }
 
         @Test
-        void Rejects_Missing_Task_Arguments() {
+        void rejects_Missing_Task_Arguments() {
 
             // Given
             BacklogItem item = newBacklogItem();

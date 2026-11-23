@@ -49,7 +49,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class JMoleculesDddRulesTest {
 
     @Test
-    void Valid_Slice_Passes_Every_Rule() {
+    void valid_Slice_Passes_Every_Rule() {
 
         // Given
         JavaClasses valid = new ClassFileImporter().importClasses(
@@ -76,7 +76,7 @@ class JMoleculesDddRulesTest {
 
         @ParameterizedTest
         @MethodSource
-        void Rule_Flags_Its_Fixture(ArchRule rule, Class<?> fixture) {
+        void rule_Flags_Its_Fixture(ArchRule rule, Class<?> fixture) {
 
             // Given
             JavaClasses classes = new ClassFileImporter().importClasses(fixture);
@@ -90,7 +90,7 @@ class JMoleculesDddRulesTest {
                     .anyMatch(detail -> detail.contains(fixture.getSimpleName()));
         }
 
-        static Stream<Arguments> Rule_Flags_Its_Fixture() {
+        static Stream<Arguments> rule_Flags_Its_Fixture() {
             return Stream.of(
                     argumentSet("rule 1: entity held outside its aggregate",
                             entitiesShouldBeDeclaredForUseInSameAggregate(),
@@ -102,7 +102,7 @@ class JMoleculesDddRulesTest {
         }
 
         @Test
-        void All_Flags_Both_Source_Fixtures() {
+        void all_Flags_Both_Source_Fixtures() {
 
             // Given
             JavaClasses fixtures = new ClassFileImporter().importClasses(
@@ -121,7 +121,7 @@ class JMoleculesDddRulesTest {
         }
 
         @Test
-        void Check_Throws_Where_Evaluate_Only_Reports() {
+        void check_Throws_Where_Evaluate_Only_Reports() {
 
             // Given
             ArchRule rule = aggregateReferencesShouldBeViaIdOrAssociation();
@@ -145,7 +145,7 @@ class JMoleculesDddRulesTest {
     class Generated_Fixtures {
 
         @Test
-        void Rule_3_Flags_An_Annotated_Aggregate_Without_Identity(
+        void rule_3_Flags_An_Annotated_Aggregate_Without_Identity(
                 @TempDir Path dir) throws IOException {
 
             // Given
@@ -164,7 +164,7 @@ class JMoleculesDddRulesTest {
 
         // E8
         @Test
-        void All_Throws_When_The_Fixture_Class_Cannot_Be_Loaded(
+        void all_Throws_When_The_Fixture_Class_Cannot_Be_Loaded(
                 @TempDir Path dir) throws IOException {
 
             // Given
@@ -176,7 +176,7 @@ class JMoleculesDddRulesTest {
         }
 
         @Test
-        void Rule_4_Flags_A_Value_Object_Referring_To_A_Product(@TempDir Path dir)
+        void rule_4_Flags_A_Value_Object_Referring_To_A_Product(@TempDir Path dir)
                 throws IOException {
 
             // Given

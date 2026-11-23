@@ -39,6 +39,7 @@ JAVA_HOME="C:/dev/java/jdk-25" mvn test-compile
 - `.mvn/maven.config` pins `-Dmaven.repo.local=C:/Users/yul/.m2/spring/repository` — a repo separate from the default `~/.m2/repository`. Deps resolve through the Tecsys Artifactory mirror in `~/.m2/settings.xml`; `mvn -o` will fail for anything not already cached there. First online build is slow (>10 min).
 - Surefire is configured with `-Xshare:off` plus an explicit `-javaagent` for mockito-core resolved out of `${settings.localRepository}` — changing the local repo path or the mockito version breaks the argLine.
 - Compiler runs `fork=true` with `-J--sun-misc-unsafe-memory-access=allow`.
+- After moving or deleting classes (incl. `package-info.java`), run `mvn clean …`: ArchUnit and Modulith read stale `.class` files left in `target/`.
 
 ## Architecture
 
@@ -54,11 +55,15 @@ DomainDrivenDesignApplication  →  scans guru.ddd.config
 
 **Adding a module** means: create `guru.ddd.<module>/config/<Module>Cfg.java` (package-private class, like the existing ones), add its config package to `DomainDrivenDesignCfg`'s `@ComponentScan`, and update the expected module list in `ModuleStructureTest`. Skipping any of the three leaves the module invisible or the build red.
 
+`@ApplicationModuleTest` can't bootstrap here: it requires a `@SpringBootApplication` class (NPE in `ModuleTestExecution`). Test module wiring with `@SpringJUnitConfig(<Module>Cfg.class)`.
+
 ### Module layout
 
-`guru.ddd.<module>.{config,domain.model,...}` — Modulith treats each direct child package of `guru.ddd` as an application module. `guru.ddd.config` is explicitly excluded from module detection (passed as the ignored-package predicate to `ApplicationModules.of` in `ModuleStructureTest`), so it acts as the composition root rather than a module.
+`guru.ddd.<module>.{config,domain.model,application,port.adapter}` — hexagonal; jMolecules stereotypes mostly on `package-info.java` (see `docs/iddd/jmolecules/labs/J3-spec.md`). Modulith treats each direct child package of `guru.ddd` as an application module. `guru.ddd.config` is explicitly excluded from module detection (passed as the ignored-package predicate to `ApplicationModules.of` in `ModuleStructureTest`), so it acts as the composition root rather than a module.
 
 Cross-module access must go through `@NamedInterface`-exposed packages; `modules.verify()` enforces this and rejects cycles.
+
+`ModuleStructureTest` verifies with `VerificationOptions.defaults().andAdditionalVerifications(ensureHexagonal(SEMI_STRICT))`. Use `and…`, never `withAdditionalVerifications(..)`: that replaces the defaults and silently drops `JMoleculesDddRules.all()`.
 
 ### Persistence
 
@@ -72,7 +77,7 @@ Order in `maven-compiler-plugin` is load-bearing: lombok → lombok-mapstruct-bi
 
 ## Known gaps in the test suite
 
-- `DomainRules.DOMAIN_ACCESSING_RULE` and `CodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION` use `allowEmptyShould(true)` (empty codebase). `DOMAIN_ACCESSING_RULE` targets `domain.repository`/`domain.service` — revisit for the hexagonal layout (week 4).
+- `CodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION` uses `allowEmptyShould(true)` (no injection points yet).
 - jMolecules (`jmolecules-bom` 2025.0.2, same as Modulith pulls) is on the classpath; `jmolecules-archunit` makes `modules.verify()` run DDD rules on jMolecules-annotated types.
 - `DomainDrivenDesignApplicationIT` is `@Disabled` and empty.
 
@@ -80,4 +85,4 @@ Order in `maven-compiler-plugin` is load-bearing: lombok → lombok-mapstruct-bi
 
 - Every file opens with `//: <fully.qualified.Name>.java`. No closing `/// :~` footer — don't add or check for it.
 - Config classes are package-private.
-- Tests use `@DisplayName("... - ")` + `@DisplayNameGeneration(ReplaceUnderscores.class)`, method names in `Snake_Case_Sentences`, and Given/When/Then comment blocks. AssertJ for assertions.
+- Tests use `@DisplayName("... - ")` + `@DisplayNameGeneration(ReplaceUnderscores.class)`, method names in `snake_Case_Sentences` (first letter lowercase, e.g. `rejects_A_Blank_Name`), and Given/When/Then comment blocks. AssertJ for assertions.

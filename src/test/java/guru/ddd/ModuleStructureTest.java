@@ -5,6 +5,8 @@ package guru.ddd;
 
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.jmolecules.archunit.JMoleculesArchitectureRules.VerificationDepth.SEMI_STRICT;
+import static org.jmolecules.archunit.JMoleculesArchitectureRules.ensureHexagonal;
 
 import java.util.List;
 
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
 import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
+import org.springframework.modulith.core.VerificationOptions;
 
 
 @DisplayName("Module Structure Test - ")
@@ -36,7 +39,13 @@ class ModuleStructureTest {
                 .toList();
 
         // Then
-        modules.verify();
+        // Defaults: JMoleculesDddRules.all() + ensureHexagonal(LENIENT)
+        modules.verify(VerificationOptions.defaults()
+                // and… copies the default list and appends yours: DDD rules, LENIENT, then SEMI_STRICT.
+                .andAdditionalVerifications(ensureHexagonal(SEMI_STRICT)));
+                // .withAdditionalVerifications(ensureHexagonal(SEMI_STRICT)));
+                // with… discards the defaults and keeps only yours: SEMI_STRICT.
+                // The Javadoc says "Disables the ones executed by default."
         assertThat(moduleNames).hasSize(MODULE_COUNT)
                 .containsExactlyInAnyOrder("common", "identityaccess", "collaboration", "agilepm");
     }

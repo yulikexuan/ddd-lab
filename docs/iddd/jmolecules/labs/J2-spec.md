@@ -9,7 +9,7 @@
 | Model stubs                                         | TODO J2: no stereotypes, no fields                        |
 | `IdentifiersTest`, `ProductTest`, `BacklogItemTest` | red                                                       |
 | `agilepm.domain.model.StereotypesTest`              | red; 4 green from the start (see §3)                      |
-| `guru.ddd.JMoleculesDddRulesTest`                   | red; `Valid_Slice_Passes_Every_Rule` green from the start |
+| `guru.ddd.JMoleculesDddRulesTest`                   | red; `valid_Slice_Passes_Every_Rule` green from the start |
 
 Base packages: `guru.ddd.agilepm.domain.model.product` (`Product`, `ProductId`) and `….product.backlogitem` (`BacklogItem`, `BacklogItemId`, `Task`, `TaskId`).
 Suggested order: §1–§3 (`IdentifiersTest` → `ProductTest` → `BacklogItemTest` → `StereotypesTest`), then §4 fixtures (break each rule the model now follows), then §5 (E7 needs the finished model).
@@ -78,9 +78,9 @@ Rule 1–4 below are the `JMoleculesDddRules`, numbered in the §4 table.
 **Rule 3 must select nothing:** a typed model has no `@AggregateRoot` / `@Entity` annotations.
 
 **Green from the start:**
-- `Identity_Is_The_Only_Ddd_Annotation`;
+- `identity_Is_The_Only_Ddd_Annotation`;
 - rule 2 and `all()`, which allow an empty selection;
-- `Rule_3_Has_Nothing_To_Check_In_A_Typed_Model`.
+- `rule_3_Has_Nothing_To_Check_In_A_Typed_Model`.
 
 ---
 

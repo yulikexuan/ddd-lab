@@ -45,7 +45,7 @@ class DddRulesTest {
 
     @ParameterizedTest
     @MethodSource
-    void Rule_Accepts_Plain_Values_Identifiers_And_Aggregates(ArchRule rule) {
+    void rule_Accepts_Plain_Values_Identifiers_And_Aggregates(ArchRule rule) {
 
         // Given
         JavaClasses valid = new ClassFileImporter().importClasses(
@@ -63,7 +63,7 @@ class DddRulesTest {
         assertThat(result.hasViolation()).isFalse();
     }
 
-    static Stream<Arguments> Rule_Accepts_Plain_Values_Identifiers_And_Aggregates() {
+    static Stream<Arguments> rule_Accepts_Plain_Values_Identifiers_And_Aggregates() {
         return Stream.of(
                 argumentSet("not identifiable",
                         VALUE_TYPES_MUST_NOT_BE_IDENTIFIABLE),
@@ -77,7 +77,7 @@ class DddRulesTest {
 
     @ParameterizedTest
     @MethodSource
-    void Rule_Accepts_Typed_Stereotypes_Holding_Entities_Ids_And_Associations(
+    void rule_Accepts_Typed_Stereotypes_Holding_Entities_Ids_And_Associations(
             ArchRule rule) {
 
         // Given
@@ -99,7 +99,7 @@ class DddRulesTest {
         assertThat(result.hasViolation()).isFalse();
     }
 
-    static Stream<Arguments> Rule_Accepts_Typed_Stereotypes_Holding_Entities_Ids_And_Associations() {
+    static Stream<Arguments> rule_Accepts_Typed_Stereotypes_Holding_Entities_Ids_And_Associations() {
         return Stream.of(
                 argumentSet("entities hold no aggregates",
                         ENTITIES_MUST_NOT_HOLD_AGGREGATES),
@@ -113,7 +113,7 @@ class DddRulesTest {
 
     @ParameterizedTest
     @MethodSource
-    void Rule_Rejects(ArchRule rule, Class<?> fixture) {
+    void rule_Rejects(ArchRule rule, Class<?> fixture) {
 
         // Given
         JavaClasses invalid = new ClassFileImporter().importClasses(fixture);
@@ -127,7 +127,7 @@ class DddRulesTest {
                 .anyMatch(detail -> detail.contains(fixture.getName()));
     }
 
-    static Stream<Arguments> Rule_Rejects() {
+    static Stream<Arguments> rule_Rejects() {
         return Stream.of(
                 argumentSet("identifiable typed value",
                         VALUE_TYPES_MUST_NOT_BE_IDENTIFIABLE,

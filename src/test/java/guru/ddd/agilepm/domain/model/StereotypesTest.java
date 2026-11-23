@@ -69,7 +69,7 @@ class StereotypesTest {
     class Stereotypes {
 
         @Test
-        void Product_Is_An_Aggregate_Root_Identified_By_ProductId() {
+        void product_Is_An_Aggregate_Root_Identified_By_ProductId() {
 
             // When / Then
             assertThat(typeArguments(Product.class, AggregateRoot.class))
@@ -77,7 +77,7 @@ class StereotypesTest {
         }
 
         @Test
-        void BacklogItem_Is_An_Aggregate_Root_Identified_By_BacklogItemId() {
+        void backlogItem_Is_An_Aggregate_Root_Identified_By_BacklogItemId() {
 
             // When / Then
             assertThat(typeArguments(BacklogItem.class, AggregateRoot.class))
@@ -85,7 +85,7 @@ class StereotypesTest {
         }
 
         @Test
-        void Task_Is_An_Entity_Of_BacklogItem_Identified_By_TaskId() {
+        void task_Is_An_Entity_Of_BacklogItem_Identified_By_TaskId() {
 
             // When / Then
             assertThat(typeArguments(Task.class, Entity.class))
@@ -95,7 +95,7 @@ class StereotypesTest {
 
         @ParameterizedTest
         @MethodSource
-        void Marks_Exactly_One_Identity_Field(Class<?> type, Class<?> idType) {
+        void marks_Exactly_One_Identity_Field(Class<?> type, Class<?> idType) {
 
             // When
             List<Field> identityFields = Arrays.stream(type.getDeclaredFields())
@@ -108,7 +108,7 @@ class StereotypesTest {
                     .isEqualTo(idType);
         }
 
-        static Stream<Arguments> Marks_Exactly_One_Identity_Field() {
+        static Stream<Arguments> marks_Exactly_One_Identity_Field() {
             return Stream.of(
                     argumentSet("Product", Product.class, ProductId.class),
                     argumentSet("BacklogItem", BacklogItem.class, BacklogItemId.class),
@@ -117,14 +117,14 @@ class StereotypesTest {
 
         @ParameterizedTest
         @MethodSource
-        void Id_Is_An_Identifier_And_A_Value_Object(Class<?> idType) {
+        void id_Is_An_Identifier_And_A_Value_Object(Class<?> idType) {
 
             // When / Then
             assertThat(idType).isAssignableTo(Identifier.class)
                     .isAssignableTo(ValueObject.class);
         }
 
-        static Stream<Arguments> Id_Is_An_Identifier_And_A_Value_Object() {
+        static Stream<Arguments> id_Is_An_Identifier_And_A_Value_Object() {
             return Stream.of(
                     argumentSet("ProductId", ProductId.class),
                     argumentSet("BacklogItemId", BacklogItemId.class),
@@ -132,7 +132,7 @@ class StereotypesTest {
         }
 
         @Test
-        void Identity_Is_The_Only_Ddd_Annotation() {
+        void identity_Is_The_Only_Ddd_Annotation() {
 
             // Given
             ArchRule onlyIdentity = noClasses().should()
@@ -168,13 +168,13 @@ class StereotypesTest {
 
         @ParameterizedTest
         @MethodSource
-        void Model_Satisfies(ArchRule rule) {
+        void model_Satisfies(ArchRule rule) {
 
             // When / Then
             rule.check(AGILE_PM_MODEL);
         }
 
-        static Stream<Arguments> Model_Satisfies() {
+        static Stream<Arguments> model_Satisfies() {
             return Stream.of(
                     argumentSet("rule 1: entities declared for use in same aggregate",
                             entitiesShouldBeDeclaredForUseInSameAggregate().allowEmptyShould(false)),
@@ -194,7 +194,7 @@ class StereotypesTest {
         }
 
         @Test
-        void Rule_3_Has_Nothing_To_Check_In_A_Typed_Model() {
+        void rule_3_Has_Nothing_To_Check_In_A_Typed_Model() {
 
             // Given
             ArchRule rule3 = annotatedEntitiesAndAggregatesNeedToHaveAnIdentifier()
@@ -216,7 +216,7 @@ class StereotypesTest {
         private ApplicationModule agilePm;
 
         @BeforeAll
-        void Detect_Modules() {
+        void detect_Modules() {
             agilePm = ApplicationModules.of(
                             "guru.ddd",
                             resideInAPackage("guru.ddd.config.."))
@@ -225,7 +225,7 @@ class StereotypesTest {
         }
 
         @Test
-        void Lists_Product_And_BacklogItem_As_Aggregate_Roots() {
+        void lists_Product_And_BacklogItem_As_Aggregate_Roots() {
 
             // When
             List<String> aggregateRoots = names(agilePm.getAggregateRoots());
@@ -236,7 +236,7 @@ class StereotypesTest {
         }
 
         @Test
-        void Lists_The_Ids_As_Value_Types() {
+        void lists_The_Ids_As_Value_Types() {
 
             // When
             List<String> valueTypes = names(agilePm.getValueTypes());

@@ -6,9 +6,6 @@ package guru.ddd.agilepm.domain.model.product;
 import static guru.ddd.common.util.AssertionConcern.assertArgumentLength;
 import static guru.ddd.common.util.AssertionConcern.assertArgumentNotEmpty;
 
-import java.util.List;
-
-import guru.ddd.agilepm.domain.model.product.backlogitem.Task;
 import lombok.EqualsAndHashCode;
 import lombok.NonNull;
 import lombok.ToString;

@@ -117,11 +117,6 @@ public final class DddRules {
     public static final ArchRule AGGREGATE_ROOTS_MUST_BE_TYPED = classes()
             .that()
             .areAnnotatedWith(AggregateRoot.class)
-            .and()
-            // J1 comparison forms, annotation-only by design
-            .resideOutsideOfPackages(
-                    "guru.ddd.identityaccess.domain.model.identity.annotated..",
-                    "guru.ddd.identityaccess.domain.model.identity.hybrid..")
             .should()
             .beAssignableTo(org.jmolecules.ddd.types.AggregateRoot.class)
             .because("typed roots get javac checks on getId() and generic bounds, and typed entities need them.")

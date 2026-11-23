@@ -173,8 +173,8 @@ My Answers
 - `evaluate` belongs in a fixture test: the violation is expected, so `check` would throw on success and leave only
   `assertThatThrownBy` plus a message match. `evaluate` returns the result, so the test asserts `hasViolation()` and
   that `getFailureReport().getDetails()` names the fixture, i.e. *which* violation fired.
-- In `JMoleculesDddRulesTest`: `Valid_Slice_Passes_Every_Rule` (guard, `check`), `Source_Fixtures` (fixture,
-  `evaluate`), `Check_Throws_Where_Evaluate_Only_Reports` (both side by side).
+- In `JMoleculesDddRulesTest`: `valid_Slice_Passes_Every_Rule` (guard, `check`), `Source_Fixtures` (fixture,
+  `evaluate`), `check_Throws_Where_Evaluate_Only_Reports` (both side by side).
 
 
 ---

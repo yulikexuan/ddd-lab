@@ -60,7 +60,7 @@ Sources (more talks and slides in [jmolecules.md](jmolecules.md)):
 - **Boot 4 / Modulith:** `ArchRule.check` vs `evaluate`. Rule 2 is IDDD's "reference other aggregates by identity" (Week 10).
 
 #### Week J3 · Architecture stereotypes — `identityaccess`
-- **Read:** the core README's architecture section; `JMoleculesArchitectureRules`; Modulith *Verification* (`VerificationOptions`, `withAdditionalVerifications`) and *Fundamentals* (detection strategies).
+- **Read:** [hexagonal_architecture.md](hexagonal_architecture.md); the core README's architecture section; `JMoleculesArchitectureRules`; Modulith *Verification* (`VerificationOptions`, `withAdditionalVerifications`) and *Fundamentals* (detection strategies).
 - **Look for:** the three styles:
   - Layered: `@DomainLayer` … `@InterfaceLayer`.
   - Onion: `@DomainRing` … `@InfrastructureRing`.
@@ -70,8 +70,8 @@ Sources (more talks and slides in [jmolecules.md](jmolecules.md)):
   - Annotations on a package (`package-info.java`) vs on a type; the hexagonal annotations allow both.
   - `ensureHexagonal()` vs `ensureHexagonal(VerificationDepth)`.
   - jMolecules `@Module` vs Modulith `@ApplicationModule`.
-- **Lab:** lay out `identityaccess` as `domain.model`, `application` and `port.adapter`. Add one secondary port with an in-memory adapter. Add `ensureHexagonal()` to verification, then break it once (domain → adapter).
-- **Repo:** revisit `DomainRules.DOMAIN_ACCESSING_RULE`; it still targets `domain.repository` / `domain.service`. Only the hexagonal artifact is on the classpath, so read about layered and onion but don't code them. IDDD Week 4 builds on this.
+- **Lab:** lay out `identityaccess` as `domain.model`, `application` and `port.adapter`. Add one secondary port with an in-memory adapter. Add `ensureHexagonal(SEMI_STRICT)` to verification (Modulith already runs LENIENT; the no-arg `ensureHexagonal()` is STRICT), then break it once (domain → adapter). Spec: [J3-spec.md](labs/J3-spec.md).
+- **Repo:** `DomainRules.DOMAIN_MODEL_MUST_NOT_DEPEND_ON_OUTER_LAYERS` backs the annotations up by package name. Only the hexagonal artifact is on the classpath, so read about layered and onion but don't code them. IDDD Week 4 builds on this.
 
 #### Week J4 · Domain events — `identityaccess` → `collaboration`
 - **Read:** `org.jmolecules.event`; Modulith *Events*; [Event Publication Registry](../../event_publication_registry.md); [event listener patterns](../../event_listener_patterns.md).
