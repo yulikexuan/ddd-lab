@@ -3,12 +3,12 @@
 ## Tech Stack
 
 - **Java:** 25 LTS
-- **Spring Boot:** 4.0.x (Spring Framework 7.0.x)
-- **JUnit Jupiter:** 6.x
-- **Mockito:** 5.23.x (with BDDMockito)
-- **AssertJ:** 4.x
-- **Testcontainers:** latest
-- **json-path:** 2.9.x
+- **Spring Boot:** 4.2.x (Spring Framework 7.1.x)
+- **JUnit Jupiter:** 6.1.x
+- **Mockito:** 5.24.x (with BDDMockito)
+- **AssertJ:** 3.27.x
+- **Testcontainers:** 2.0.x
+- **json-path:** 3.0.x
 
 ---
 
@@ -104,7 +104,7 @@ class BeerServiceTest {
 
 This project standardizes on **AssertJ** for assertion style.
 
-- **`assertAll(...)`** — surface every failure of one logical outcome in a single run; useful for asserting multiple fields of one returned object. Don't use it as a catch-all wrapper around an entire test method.
+- **More than one assertion → `assertSoftly`**: when a test method makes more than one AssertJ assertion, wrap them in `SoftAssertions.assertSoftly(softly -> { softly.assertThat(..)..; })` so every failure surfaces in one run. One fluent chain counts as one assertion. Not JUnit `assertAll`. BDDMockito verifications (`then(..).should()`) stay outside the block.
 - **`assertThrows(...)`** returns the thrown exception; assert the message/cause via AssertJ for richer diff:
 
 ```java
@@ -120,8 +120,21 @@ assertThat(ex).hasMessageContaining("upc must not be blank");
 
 ## 6. Mockito — BDD Style
 
-- Use **BDDMockito** (`given(...).willReturn(...)`, `then(...).should()`) over plain Mockito (`when`/`verify`).
-- Prefer `@Captor` field over inline `ArgumentCaptor.forClass(...)` — generics are cleaner, less casting.
+- Activate with `@ExtendWith(MockitoExtension.class)`; declare doubles as `@Mock` / `@Spy` / `@Captor` **fields** (the one exception to §1). Never inline `mock(...)`, `spy(...)` or `ArgumentCaptor.forClass(...)` — `@Captor` keeps generics clean, no casting.
+- Use **BDDMockito** only — no plain `when` / `doReturn` / `verify`:
+
+| Plain Mockito (don't)         | BDDMockito (do)                           |
+|-------------------------------|-------------------------------------------|
+| `when(m.f()).thenReturn(x)`   | `given(m.f()).willReturn(x)`              |
+| `doReturn(x).when(spy).f()`   | `willReturn(x).given(spy).f()`            |
+| `doThrow(e).when(m).f()`      | `willThrow(e).given(m).f()`               |
+| `verify(m).f()`               | `then(m).should().f()`                    |
+| `verify(m, never()).f()`      | `then(m).should(never()).f()`             |
+| `inOrder.verify(m).f()`       | `then(m).should(inOrder).f()`             |
+| `verifyNoInteractions(m)`     | `then(m).shouldHaveNoInteractions()`      |
+| `verifyNoMoreInteractions(m)` | `then(m).shouldHaveNoMoreInteractions()`  |
+
+- `clearInvocations(...)` and `inOrder(...)` have no BDD twin — plain `Mockito` is fine for those.
 - Pair captor with BDD: `then(repo).should().save(captor.capture()); assertThat(captor.getValue())...`.
 - Don't over-capture: when `eq(...)` suffices, use it instead of capture-then-assert.
 - Avoid `mockStatic` — if you need it, the SUT design is the smell. Refactor first.
@@ -181,7 +194,7 @@ class OrderRepoIT {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer<?> pg = new PostgreSQLContainer<>("postgres:16");
+    static PostgreSQLContainer pg = new PostgreSQLContainer("postgres:18");
 
     @Autowired OrderRepo repo;
 
@@ -218,7 +231,8 @@ class OrderRepoIT {
 ## 12. What NOT to Do
 
 - Don't use `@MockBean` — deprecated. Use `@MockitoBean`.
-- Don't use `Mockito.when(...)`. Use `BDDMockito.given(...)`.
+- Don't use plain Mockito stubbing/verification (`when`, `doReturn`, `verify`, `verifyNoInteractions`). Use BDDMockito — see §6.
+- Don't create test doubles inline (`mock(...)`, `spy(...)`, `ArgumentCaptor.forClass(...)`). Use `@Mock` / `@Spy` / `@Captor` fields.
 - Don't `Thread.sleep` in tests.
 - Don't mock the database in integration tests — use Testcontainers.
 - Don't use `--enable-preview` features in production tests. Preview Java 25 features (Structured Concurrency, Stable Values, primitive patterns) are fine for spike tests, not for CI gates.

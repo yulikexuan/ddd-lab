@@ -9,6 +9,7 @@ Companion to [event_listener_patterns.md](./event_listener_patterns.md) §5
 > Everything below is read from the `spring-modulith-events-jdbc-2.1.0` sources jar  
 > - (`JdbcRepositorySettings`, `JdbcEventPublicationRepositoryV2`, `JdbcEventPublicationAutoConfiguration`, `schemas/v2/*.sql`). 
 > - Items marked **⚠️ unverified** are source-derived but not yet proven by a test in this repo.
+> - **Exception — read from the 2.2.0 sources** (`spring-modulith-events-core` + `-jdbc`): §5, and the completion-path notes in §2.3, §6 and §7.2.
 
 ---
 
@@ -134,14 +135,14 @@ CREATE INDEX IF NOT EXISTS event_publication_archive_by_completion_date_idx ON e
 
 ### 2.3 Why the two indexes — **Do NOT Drop Them**
 
-- **`serialized_event` hash index** — the normal completion path matches rows **by event JSON + listener id**, not by `id`:
+- **`serialized_event` hash index** — 2.2.0 completes a publication tracked in this JVM by `ID` (§5); an untracked one falls back to matching **by event JSON + listener id** (`update` mode shown):
 
   ```sql
   UPDATE event_publication SET STATUS = 'COMPLETED', COMPLETION_DATE = ?
   WHERE LISTENER_ID = ? AND COMPLETION_DATE IS NULL AND SERIALIZED_EVENT = ?
   ```
 
-A `TEXT` equality on a potentially large JSON payload — presumably `hash` because a B-tree entry is capped (~2.7 KB in Postgres). Without it every completion is a sequential scan.
+A `TEXT` equality on a potentially large JSON payload — presumably `hash` because a B-tree entry is capped (~2.7 KB in Postgres). Without it every fallback completion is a sequential scan.
 - **`completion_date` index** — every "incomplete" / "completed" / purge query filters on it.
 
 ### 2.4 What you may add
@@ -149,7 +150,7 @@ A `TEXT` equality on a potentially large JSON payload — presumably `hash` beca
 Additive changes are safe — every `INSERT` names its columns, and the row mapper reads by column name (`rs.getString("EVENT_TYPE")`, …), so extra columns are never seen.
 
 - ✅ extra indexes (e.g. `(status)`, `(listener_id, status)` for ops queries)
-- ✅ a `CHECK (status IN ('PUBLISHED','PROCESSING','COMPLETED','FAILED','RESUBMITTED'))`
+- ✅ a `CHECK (status IN ('PUBLISHED','PROCESSING','COMPLETED','FAILED','RESUBMITTED','ABANDONED'))` — `ABANDONED` is 2.2+; omit it and the first abandoned publication fails its `UPDATE`
 - ✅ extra nullable columns (Modulith ignores them)
 - ⛔ renaming / retyping columns, `NOT NULL` on `status`/`completion_date`, a unique constraint on `(listener_id, serialized_event)` 
   - the same event may legitimately be published twice.
@@ -320,23 +321,24 @@ spring.modulith.events.registry-trigger-annotation: org.springframework.modulith
 
 #### 4.2.3 `republish-outstanding-events-on-restart` — what `false` does and doesn't mean
 
-From `PersistentApplicationEventMulticaster#afterSingletonsInstantiated` (`spring-modulith-events-core-2.1.0`) and `spring-modulith-events-api-2.1.0`.
+From `DefaultFailedEventPublications#afterSingletonsInstantiated` (`spring-modulith-events-core-2.2.0`) and `spring-modulith-events-api-2.2.0`.
 
 **The flag only controls the one-shot resubmission at boot.** 
 - `true` ➡️ once per startup: `resubmitIncompletePublications(__ -> true)`.
 - `false` / unset ➡️ early return; nothing else changes.
-- Legacy key `spring.modulith.republish-outstanding-events-on-restart` is still read as fallback.
+- Only `spring.modulith.events.republish-outstanding-events-on-restart` is read; the legacy key `spring.modulith.republish-outstanding-events-on-restart` is ignored since 2.2.0.
 
-**`false` ≠ lost.** Incomplete rows stay in the table and can be resubmitted **manually** via injectable beans:
+**`false` ≠ lost.** Incomplete rows stay in the table and can be resubmitted **manually**. Both interfaces are `org.springframework.modulith.events`; one bean, `DefaultFailedEventPublications`, implements both:
 
-| Bean                          | Method                                                        |
-|-------------------------------|---------------------------------------------------------------|
-| `IncompleteEventPublications` | `resubmitIncompletePublications(Predicate<EventPublication>)` |
-|                               | `resubmitIncompletePublicationsOlderThan(Duration)`           |
-|                               | `resubmitIncompletePublications(ResubmissionOptions)`         |
-| `FailedEventPublications`     | `resubmit(ResubmissionOptions)`                               |
+| Interface                                                         | Method                                                        |
+|-------------------------------------------------------------------|---------------------------------------------------------------|
+| `IncompleteEventPublications` (1.1; deprecated for removal, 2.2)  | `resubmitIncompletePublications(Predicate<EventPublication>)` |
+|                                                                   | `resubmitIncompletePublicationsOlderThan(Duration)`           |
+|                                                                   | `resubmitIncompletePublications(ResubmissionOptions)` ➡️ delegates to `resubmit` |
+| `FailedEventPublications` (2.0)                                   | `resubmit(ResubmissionOptions)`                               |
+|                                                                   | `applyAbandonPolicy()` / `applyAbandonPolicy(AbandonPolicy)` (2.2): marks failed rows `ABANDONED`; never runs on its own |
 
-Typical: call one from your own `@Scheduled` job or an admin endpoint.
+Prefer `FailedEventPublications`. Typical: call it from your own `@Scheduled` job or an admin endpoint.
 
 **No other automatic retry.** The staleness monitor (§4.2.1) only flips stuck rows to `FAILED`; it never republishes.
 
@@ -383,25 +385,44 @@ void open(TicketId id) {
 void on(TicketOpened event) { ... }
 ```
 
-| #  | Thread / tx                                 | SQL (abridged, from `JdbcEventPublicationRepositoryV2`)                                                                                                                              | Row after             |
-|----|---------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|
-| 1  | publisher, **business tx**                  | `INSERT INTO EVENT_PUBLICATION (ID, EVENT_TYPE, LISTENER_ID, PUBLICATION_DATE, SERIALIZED_EVENT, STATUS, COMPLETION_ATTEMPTS, LAST_RESUBMISSION_DATE) VALUES (…, 'PUBLISHED', 1, …)` | `PUBLISHED`           |
-| –  | commit ➡️ `AFTER_COMMIT` ➡️ `@Async` submit |                                                                                                                                                                                      |                       |
-| 2  | executor, `REQUIRES_NEW`                    | `UPDATE … SET STATUS = 'PROCESSING' WHERE ID = ? AND STATUS != 'PROCESSING'`                                                                                                         | `PROCESSING`          |
-| 3  | executor, `REQUIRES_NEW`                    | *your listener body*                                                                                                                                                                 |                       |
-| 4a | success, `REQUIRES_NEW`                     | `UPDATE … SET STATUS = 'COMPLETED', COMPLETION_DATE = ? WHERE LISTENER_ID = ? AND COMPLETION_DATE IS NULL AND SERIALIZED_EVENT = ?`                                                  | `COMPLETED`, dated    |
-| 4b | exception, `REQUIRES_NEW`                   | `UPDATE … SET STATUS = 'FAILED' WHERE ID = ? AND STATUS != 'FAILED'`                                                                                                                 | `FAILED`, date `NULL` |
+> **Read from the 2.2.0 sources:** `spring-modulith-events-core-2.2.0` (`CompletionRegisteringAdvisor`, `InTransactionCompletionRegisteringAdvisor`, `CompletionRegisteringBeanPostProcessor`, `DefaultEventPublicationRegistry`) and `spring-modulith-events-jdbc-2.2.0` (`JdbcEventPublicationRepositoryV2`). 
+> SQL shown for `completion-mode: archive` (this repo).
 
-Key point for a manual table: 
-- **step 1 runs inside the publisher's transaction.** 
-- If the table is missing, has the wrong columns, or the role lacks `INSERT`, the **business transaction rolls back** — the registry is not a side-channel, it is on the critical path.
+Interceptors on the listener, outer ➡️ inner:
 
-Resubmission (manual, restart, or `IncompleteEventPublications` / `FailedEventPublications`) claims a row with:
+```
+AsyncExecutionInterceptor                        @Async — hands the call to the executor
+  CompletionRegisteringAdvisor                   HIGHEST_PRECEDENCE + 10 — PROCESSING before, FAILED on throw
+    TransactionInterceptor                       the listener's @Transactional(REQUIRES_NEW)
+      InTransactionCompletionRegisteringAdvisor  inserted right after it (CompletionRegisteringBeanPostProcessor) — COMPLETED at beforeCommit
+        your listener body
+```
+
+| #  | Thread / tx                                                                       | SQL (abridged, `JdbcEventPublicationRepositoryV2`)                                                                                                                                   | Row after                                   |
+|----|-----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------|
+| 1  | publisher, **business tx**                                                        | `INSERT INTO EVENT_PUBLICATION (ID, EVENT_TYPE, LISTENER_ID, PUBLICATION_DATE, SERIALIZED_EVENT, STATUS, COMPLETION_ATTEMPTS, LAST_RESUBMISSION_DATE) VALUES (…, 'PUBLISHED', 1, …)` | `PUBLISHED`                                 |
+| –  | commit ➡️ `AFTER_COMMIT` ➡️ `@Async` submit                                       |                                                                                                                                                                                      |                                             |
+| 2  | executor, **registry's own** `REQUIRES_NEW` (`markProcessing`), before listener tx | `UPDATE … SET STATUS = 'PROCESSING' WHERE ID = ? AND COMPLETION_DATE IS NULL AND (STATUS IS NULL OR STATUS != 'PROCESSING')`                                                         | `PROCESSING`                                |
+| 3  | executor, **listener's** `REQUIRES_NEW`                                           | *your listener body*                                                                                                                                                                 |                                             |
+| 4a | success: listener's tx at `beforeCommit` (`markCompleted` is `REQUIRED`, joins)   | `INSERT INTO EVENT_PUBLICATION_ARCHIVE (…) SELECT …, 'COMPLETED', ?, … FROM EVENT_PUBLICATION WHERE ID = ? AND NOT EXISTS (…)`, then `DELETE FROM EVENT_PUBLICATION WHERE ID = ?`   | archived `COMPLETED`, dated; gone from main |
+| 4b | exception: listener's tx rolls back, **then** registry's own `REQUIRES_NEW`       | `UPDATE … SET STATUS = 'FAILED' WHERE ID = ? AND COMPLETION_DATE IS NULL AND (STATUS IS NULL OR STATUS != 'FAILED')`                                                                 | `FAILED`, date `NULL`, stays in main        |
+
+Key points: 
+- **Step 1 runs inside the publisher's transaction.** 
+  - If the table is missing, has the wrong columns, or the role lacks `INSERT`, the **business transaction rolls back** — the registry is not a side-channel, it is on the critical path.
+- **Steps 2 and 4b commit on their own**, outside the listener's transaction — that is why `FAILED` survives the listener's rollback (J4 E4).
+- **Step 4a commits with the listener's work** — both land or neither does.
+- Steps 2, 4a, 4b match by `ID` when the publication is tracked in this JVM's in-progress registry (filled at step 1). 
+  - Untracked: 2 and 4b do nothing; 4a falls back to `LISTENER_ID = ? AND SERIALIZED_EVENT = ?`.
+- 4b writes `ABANDONED` instead when an `AbandonPolicy` says so (2.2+); in archive mode that row moves to the archive.
+- Step 4a in other modes: `update` ➡️ `UPDATE … SET STATUS = 'COMPLETED', COMPLETION_DATE = ? WHERE ID = ?`; `delete` ➡️ `DELETE … WHERE ID = ?`.
+
+Resubmission (manual, restart, or `FailedEventPublications` / deprecated `IncompleteEventPublications`) claims a row with:
 
 ```sql
 UPDATE EVENT_PUBLICATION
 SET STATUS = 'RESUBMITTED', COMPLETION_ATTEMPTS = COMPLETION_ATTEMPTS + 1, LAST_RESUBMISSION_DATE = ?
-WHERE ID = ? AND STATUS != 'RESUBMITTED'
+WHERE ID = ? AND COMPLETION_DATE IS NULL AND (STATUS IS NULL OR STATUS != 'RESUBMITTED')
 ```
 
 ---
@@ -411,7 +432,7 @@ WHERE ID = ? AND STATUS != 'RESUBMITTED'
 | Mode               | On success                                                     | Tables needed                        | Trade-off                                     |
 |--------------------|----------------------------------------------------------------|--------------------------------------|-----------------------------------------------|
 | `update` (default) | row kept, `status = COMPLETED`, `completion_date` set          | `event_publication`                  | full audit trail; table grows ➡️ purge (§7.1) |
-| `delete`           | `DELETE … WHERE LISTENER_ID = ? AND SERIALIZED_EVENT = ?`      | `event_publication`                  | table holds only open work; no history        |
+| `delete`           | `DELETE … WHERE ID = ?` (fallback: listener id + event JSON)   | `event_publication`                  | table holds only open work; no history        |
 | `archive`          | `INSERT INTO …_ARCHIVE SELECT …` then `DELETE` from main table | `event_publication` **+** `_archive` | hot table stays small, history kept elsewhere |
 
 Switching **to** `archive` with a manual table: 
@@ -455,11 +476,11 @@ completedEventPublications.deletePublicationsOlderThan(Duration.ofDays(7));
     `guru.ddd.helpdesk.app.TicketNotifier.on(guru.ddd.helpdesk.TicketOpened)`
   - Where the id is used: 
     - `INSERT` writes it to `listener_id` (§5 step 1); 
-    - completion matches `LISTENER_ID = ? AND SERIALIZED_EVENT = ?` (§5 step 4a); 
+    - fallback completion (publication not tracked in this JVM) matches `LISTENER_ID = ? AND SERIALIZED_EVENT = ?` (§5); 
     - resubmission (`invokeTargetListener`) invokes only live listeners whose `getListenerId()` equals the stored id — no match ➡️ nothing is invoked.
   - ✅ pin it: `@ApplicationModuleListener(id = "…")` — `@AliasFor(annotation = EventListener.class, attribute = "id")`, since 1.1. A pinned id survives refactors.
   - Keep ids **unique** — **⚠️ unverified**: two listeners sharing an id would presumably both be invoked on resubmission.
-- **Changing the event's JSON shape** — completion matches on `SERIALIZED_EVENT = ?`; the payload re-serialized in step 4a must equal the one stored in step 1. 
+- **Changing the event's JSON shape** — fallback completion (§5) matches on `SERIALIZED_EVENT = ?`; the re-serialized payload must equal the one stored in step 1. 
   - Stable for records; 
   - watch for non-deterministic fields (maps with unordered keys, custom serializers).
 
@@ -485,3 +506,6 @@ Tracked in `docs/dev/finished/2026-09-23-22-42_plan-manual-event-publication-tab
 - Spring Boot 4.1.1 
 - PostgreSQL 
 - DDL and SQL quoted from `spring-modulith-events-jdbc-2.1.0` sources; re-diff `schemas/v2/schema-postgresql.sql` on every Modulith upgrade, since a manually owned table will not pick up upstream changes.
+- 2026-11-25: re-diffed against `spring-modulith-events-jdbc-2.2.0` — `schema-postgresql.sql` and `schema-postgresql-archive.sql` unchanged. 2.2.0 adds status `ABANDONED` (`EventPublication.Status`, set via `AbandonPolicy`; off by default), which fits the `TEXT` column.
+- 2026-12-02: §5 rewritten from the 2.2.0 sources (tx boundaries per step, completion by `ID`, new `WHERE` guards); §2.3, §6, §7.2 aligned.
+- 2026-12-02: §4.2.3 re-checked against 2.2.0: restart logic now in `DefaultFailedEventPublications`, legacy restart key dropped, `IncompleteEventPublications` deprecated for removal, `applyAbandonPolicy` added.

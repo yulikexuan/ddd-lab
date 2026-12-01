@@ -2,7 +2,7 @@
 
 These are the general guidelines for writing Java code in this Spring Boot 4 / Java 25 learning project.
 
-**Tech Stack:** Java 25 LTS, Spring Boot 4.0.x, Spring Framework 7.0.x
+**Tech Stack:** Java 25 LTS, Spring Boot 4.2.x, Spring Framework 7.1.x
 
 ## Table of Contents
 
@@ -182,6 +182,18 @@ RequestContext ctx = CONTEXT.get();
 ### 5.5. Structured Concurrency (Preview in Java 25)
 
 `StructuredTaskScope` (JEP 505, 5th preview in Java 25) gives lifetime-bound concurrent task management. **Preview only** — enable with `--enable-preview` and don't rely on a stable API yet. For production-grade code stick to `CompletableFuture` + virtual-thread executor.
+
+### 5.6. Concurrent Sets: `ConcurrentHashMap.newKeySet()`
+
+The JDK has no `ConcurrentHashSet`; use `ConcurrentHashMap.newKeySet()`. The no-arg `keySet()` is only a view of an existing map: it supports removal but throws `UnsupportedOperationException` on `add`.
+
+```java
+// Bad: add(..) throws UnsupportedOperationException
+private final Set<String> ids = new ConcurrentHashMap<String, Object>().keySet();
+
+// Good
+private final Set<String> ids = ConcurrentHashMap.newKeySet();
+```
 
 ## 6. Use of `Optional`
 

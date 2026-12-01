@@ -75,8 +75,8 @@ Sources (more talks and slides in [jmolecules.md](jmolecules.md)):
 
 #### Week J4 · Domain events — `identityaccess` → `collaboration`
 - **Read:** `org.jmolecules.event`; Modulith *Events*; [Event Publication Registry](../../event_publication_registry.md); [event listener patterns](../../event_listener_patterns.md).
-- **Look for:** `@DomainEvent` vs the `DomainEvent` type; `@DomainEventPublisher`; `@DomainEventHandler`; `@Externalized`. Separate what jMolecules only *documents* from what Spring actually *wires*.
-- **Lab:** a `TenantProvisioned` record, published on provisioning. A listener in `collaboration` reacts, and a `Scenario` test proves it.
+- **Look for:** `@DomainEvent` vs the `DomainEvent` type; `@DomainEventPublisher`; `@DomainEventHandler`. Separate what jMolecules only *documents* from what Spring actually *wires*.
+- **Lab:** a `TenantProvisioned` record, published on provisioning. A listener in `collaboration` reacts, and a `Scenario` test proves it. Spec: [J4-spec.md](labs/J4-spec.md).
 - **Find out:** without ByteBuddy, does anything on this classpath turn a `@DomainEventHandler` method into a listener? Prove the answer with a test.
 
 #### Week J5 · Integrations — `identityaccess`
@@ -91,6 +91,11 @@ Sources (more talks and slides in [jmolecules.md](jmolecules.md)):
   - Try ByteBuddy on a throwaway branch: run `javap -v` before and after, then decide whether to keep it.
 - **Setup:** add `jmolecules-jackson3` (Boot 4 uses Jackson 3; it is in the BOM).
 - **Open:** jMolecules `Association` or Spring Data JDBC `AggregateReference` for cross-aggregate references? This feeds IDDD Week 10.
+- **From J4:**
+  - Narrow the Spring-free rule to the domain model: identityaccess `core_Is_Spring_Free` → `domain_Model_Is_Spring_Free` (`domain..` only, Modulith-annotation exception kept); delete collaboration's copy (no `domain` package yet). Record it in the J5 spec; update `hexagonal_architecture.md` ("Keep Spring out of the core").
+  - Then `@Transactional` on `TenantApplicationService.provisionTenant`, with the REST caller. The E3 test (`provisioning_Without_A_Transaction_Leaves_The_Publication_Unprocessed`) is expected to go red (the service then always runs in a transaction); rework it.
+  - Prompt: recorded events (J4) vs Spring Data's `@DomainEvents` / `@AfterDomainEventPublication` vs Vernon's static `DomainEventPublisher` (IDDD ch 8): who publishes, who clears, and when?
+    - Spring Data 4.2.0 `EventPublishingRepositoryProxyPostProcessor`: intercepts `save…`, `delete`, `deleteAll`, `deleteInBatch`, `deleteAllInBatch`; runs the method (`invocation.proceed()`), then publishes every event from the aggregate's `@DomainEvents` method through `ApplicationEventPublisher`, then calls its `@AfterDomainEventPublication` method.
 
 ---
 

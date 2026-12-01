@@ -105,6 +105,8 @@ Reference code: [`VaughnVernon/IDDD_Samples`](https://github.com/VaughnVernon/ID
 - **Look for:** fallacies of distributed computing; REST + ACL; messaging; long-running processes; idempotency and message order.
 - **Lab:** consume IdentityAccess events. ACL translators map `User` → `Collaborator` and `User` → `ProductOwner` / `TeamMember`.
 - **Boot 4 / Modulith:** Published Language = event records in a `@NamedInterface` package; `Scenario` tests; optional `@Externalized`.
+- **Prompt:** what would sending `TenantProvisioned` to a broker take, and what would change in the event's shape?
+  - Start from (events-api 2.2.0): `AnnotationTargetLookup` reads Modulith's and jMolecules' `@Externalized`; target `channel` or `channel::key` (`RoutingTarget`); `EventExternalizationAutoConfiguration` is on by default, a broker module (`spring-modulith-events-kafka`, `-amqp`) does the sending.
 
 #### Week 14 · Ch 14 Application — all
 - **Look for:** thin application services; transactions and security; DTOs vs Domain Payload Objects; use-case-optimal queries; composing several BCs.

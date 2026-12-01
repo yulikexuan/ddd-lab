@@ -6,9 +6,13 @@ package guru.ddd.identityaccess.domain.model.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
+import org.jmolecules.event.types.DomainEvent;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator;
@@ -85,8 +89,10 @@ class TenantTest {
             tenant.deactivate();
 
             // Then
-            assertThat(tenant).isEqualTo(snapshot);
-            assertThat(tenant.hashCode()).isEqualTo(hashBefore);
+            assertSoftly(softly -> {
+                softly.assertThat(tenant).isEqualTo(snapshot);
+                softly.assertThat(tenant.hashCode()).isEqualTo(hashBefore);
+            });
         }
 
     }
@@ -210,6 +216,118 @@ class TenantTest {
             // When / Then
             assertThatNullPointerException().isThrownBy(
                     () -> new Tenant(newTenantId(), null, true));
+        }
+
+    }
+
+    @Nested
+    @DisplayName("Domain events: provisioning records TenantProvisioned - ")
+    class Provisioning {
+
+        @Test
+        void provision_Creates_An_Active_Tenant() {
+
+            // Given
+            TenantId id = newTenantId();
+
+            // When
+            Tenant tenant = Tenant.provision(id, "  Acme  ");
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(tenant.getId()).isSameAs(id);
+                softly.assertThat(tenant.name()).isEqualTo("Acme");
+                softly.assertThat(tenant.isActive()).isTrue();
+            });
+        }
+
+        @Test
+        void provision_Records_Exactly_One_TenantProvisioned() {
+
+            // Given
+            TenantId id = newTenantId();
+            Instant before = Instant.now();
+
+            // When
+            Tenant tenant = Tenant.provision(id, "  Acme  ");
+
+            // Then
+            assertThat(tenant.domainEvents())
+                    .singleElement()
+                    .isInstanceOfSatisfying(
+                            TenantProvisioned.class,
+                            event -> assertSoftly(softly -> {
+                                softly.assertThat(event.tenantId()).isEqualTo(id);
+                                softly.assertThat(event.name()).isEqualTo("Acme");
+                                softly.assertThat(event.occurredOn())
+                                        .isBetween(before, Instant.now());
+                            }));
+        }
+
+        @Test
+        void the_Constructor_Records_No_Event() {
+
+            // When
+            Tenant tenant = new Tenant(newTenantId(), "Acme", true);
+
+            // Then
+            assertSoftly(softly -> {
+                softly.assertThat(tenant.domainEvents()).isEmpty();
+                softly.assertThat(tenant.isActive()).isTrue();
+            });
+        }
+
+        @Test
+        void recorded_Events_Are_Read_Only() {
+
+            // Given
+            Tenant tenant = Tenant.provision(newTenantId(), "Acme");
+            List<DomainEvent> events = tenant.domainEvents();
+
+            // When / Then
+            assertSoftly(softly -> {
+                softly.assertThatExceptionOfType(UnsupportedOperationException.class)
+                        .isThrownBy(events::clear);
+                softly.assertThat(tenant.domainEvents()).hasSize(1);
+            });
+        }
+
+        @Test
+        void clearing_Removes_The_Recorded_Events() {
+
+            // Given
+            Tenant tenant = Tenant.provision(newTenantId(), "Acme");
+
+            // When
+            tenant.clearDomainEvents();
+
+            // Then
+            assertThat(tenant.domainEvents()).isEmpty();
+        }
+
+        @Test
+        void provision_Rejects_A_Blank_Name() {
+
+            // When / Then
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> Tenant.provision(newTenantId(), " "))
+                    .withMessage("The tenant name is required.");
+        }
+
+        @Test
+        void provision_Rejects_A_Missing_Identity() {
+
+            // When / Then
+            assertThatNullPointerException().isThrownBy(
+                    () -> Tenant.provision(null, "Acme"));
+        }
+
+        @Test
+        void provision_Rejects_A_Null_Name() {
+
+            // When / Then
+            assertThatNullPointerException().isThrownBy(
+                    () -> Tenant.provision(newTenantId(), null));
         }
 
     }

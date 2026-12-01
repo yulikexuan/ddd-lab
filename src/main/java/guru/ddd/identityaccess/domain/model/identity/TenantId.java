@@ -7,12 +7,16 @@ import java.util.UUID;
 
 import guru.ddd.common.domain.model.IdentitySpec;
 import lombok.NonNull;
+import org.jmolecules.architecture.hexagonal.Port;
 import org.jmolecules.ddd.types.Identifier;
 import org.jmolecules.ddd.types.ValueObject;
 import org.jspecify.annotations.NullMarked;
+import org.springframework.modulith.NamedInterface;
 
 
+@Port
 @NullMarked
+@NamedInterface("identity")
 public record TenantId(@NonNull String id)
         implements IdentitySpec, Identifier, ValueObject {
 

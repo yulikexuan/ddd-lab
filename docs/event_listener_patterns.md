@@ -409,7 +409,7 @@ The deprecation Javadoc in 1.x said it plainly:
 - *"Prefer `org.springframework.modulith.events.ApplicationModuleListener` in `spring-modulith-events-api`."* 
 - On 2.x there is nothing to migrate off — the old import simply will not compile.
 
-This is the current annotation's actual declaration in 2.1.0:
+This is the current annotation's actual declaration in 2.2.0 (unchanged since 2.1.0):
 
 ```java
 @Async
@@ -513,27 +513,37 @@ with the registry:      commit ✅ (publication row written in the same tx) ─�
 Publication states (2.0+): 
 - `PUBLISHED` ➡️ `PROCESSING` ➡️ `COMPLETED` / `FAILED` ➡️ `RESUBMITTED` 
 - each row tracking `completionAttempts` and last resubmission date (重新提交日期).
+- 2.2+: `ABANDONED` replaces `FAILED` once an `AbandonPolicy` says so (`spring.modulith.events.resubmission.abandon-after-attempts`, default `-1` = never); abandoned rows are not resubmitted.
 
-#### The transitions are separate (獨立的) transactions — and that *IS* the at-least-once guarantee
+#### Completion joins your listener's transaction (2.2+) — but only that one
 
-`CompletionRegisteringAdvisor` wraps every `AFTER_COMMIT` listener with `markProcessing` ➡️ `proceed()` ➡️ `markCompleted` / `markFailed` (a `CompletableFuture` return type defers the transition to completion).
-- All three registry methods are declared `@Transactional(propagation = Propagation.REQUIRES_NEW)`, so one event reaching one listener is **four** transactions:
+`CompletionRegisteringAdvisor` wraps every `AFTER_COMMIT` listener, *outside* its `TransactionInterceptor`, with `markProcessing` ➡️ `proceed()` ➡️ `markCompleted` / `markFailed` (a `CompletableFuture` return type defers the transition to completion).
+- `markProcessing` and `markFailed` are `@Transactional(propagation = Propagation.REQUIRES_NEW)`; `markCompleted` is `REQUIRED`.
+- With `spring.modulith.events.completion: in-listener` (the default), `CompletionRegisteringBeanPostProcessor` adds a second interceptor *inside* the `TransactionInterceptor`. 
+  - It registers a `beforeCommit` synchronization that calls `markCompleted`, which joins the listener's transaction. 
+  - So one event reaching one listener is **three** transactions:
 
 ```
 publisher thread  [tx 1]  business write ➕ INSERT publication (PUBLISHED)   ── COMMIT
                              ⬇️ AFTER_COMMIT ➡️ @Async submit
 executor thread   [tx 2]  UPDATE status = PROCESSING                        ── COMMIT
-                  [tx 3]  your listener body (REQUIRES_NEW)                 ── COMMIT   ⬅️ crash window
-                  [tx 4]  UPDATE status = COMPLETED                         ── COMMIT
+                  [tx 3]  your listener body (REQUIRES_NEW)
+                          ➕ UPDATE status = COMPLETED (beforeCommit)        ── COMMIT
 ```
 
-Two consequences are worth internalizing:
+Consequences worth internalizing:
 
-- **Completion is not atomic with your work.** 
-  - Die between tx 3 and tx 4 and the row stays `PROCESSING`, so the listener is re-delivered. 
-  - At-least-once is not a policy choice — it is this gap. 
-    - The §6 `emittedAt` guard is the right shape of defense precisely because it lives inside tx 3.
-- **Four transactions, four connection acquisitions** per event per listener. 
+- **Completion is atomic with your listener's transaction.** 
+  - Die before tx 3 commits and your work rolls back with the `COMPLETED` update; the row stays `PROCESSING`, so the listener is re-delivered against a clean slate. 
+  - A failing `markCompleted` now rolls back your work too; the outer interceptor then runs `markFailed`.
+- **The old crash window is still there when completion cannot join.** 
+  - No active transaction, or a read-only one ➡️ the inner interceptor steps aside and `markCompleted` runs in a fourth `REQUIRES_NEW` transaction after the listener returns. 
+  - `spring.modulith.events.completion: in-interceptor` restores that four-transaction layout for every listener. 
+  - Die between your commit and that fourth transaction and the listener is re-delivered on top of work that already committed.
+- **At-least-once still holds.** 
+  - Side effects outside tx 3 (HTTP, a second datasource, a non-registry message) repeat on every re-delivery. 
+  - The §6 `emittedAt` guard is still the right shape of defense precisely because it lives inside tx 3.
+- **Three transactions, three connection acquisitions** per event per listener (four with `in-interceptor`). 
   - Size §3.4's `concurrency-limit` knowing a permit is worth rather more than one connection.
 
 ### 5.2 Configuration you should decide explicitly
@@ -562,7 +572,7 @@ spring:
   - `update` keeps completed rows (grows forever; purge via `CompletedEventPublications`), `delete` removes them, `archive` moves them to an archive table.
 - **Re-delivery is opt-in.** Incomplete publications are **kept, not auto-retried**. 
   - You either restart with `republish-outstanding-events-on-restart: true`, 
-  - or drive `IncompleteEventPublications` / `FailedEventPublications` (2.0+) yourself with `ResubmissionOptions` (`withBatchSize`, `withMinAge`, `withFilter`).
+  - or drive `FailedEventPublications` (2.0+; `IncompleteEventPublications` is deprecated since 2.2) yourself with `ResubmissionOptions` (`withBatchSize`, `withMinAge`, `withFilter`).
 - **Resubmission is safe across instances, but the claim has no lease.** `processPublications` claims a row with a compare-and-set and skips it unless it won:
 
   ```sql
@@ -593,8 +603,8 @@ So `org.springframework.modulith.events.ApplicationModuleListener` is available 
 
 Still outstanding:
 
-1. No `@ApplicationModuleListener` exists in the codebase yet — the §6 ACL is a sketch, not code.
-2. There is no `src/test/resources`, so the Zonky datasource wiring that an `@ApplicationModuleTest` needs is not in place.
+1. The only `@ApplicationModuleListener` is `collaboration.port.adapter.messaging.TenantProvisionedListener` (J4), reacting to identityaccess's `TenantProvisioned`; `TenantProvisioningIT` drives it end to end. The §6 ACL is still a sketch, not code.
+2. `@ApplicationModuleTest` cannot bootstrap here: it needs a `@SpringBootApplication` class (NPE in `ModuleTestExecution`), and the app deliberately has none. Event ITs use `@SpringBootTest` + `@AutoConfigureEmbeddedDatabase(type = POSTGRES, provider = ZONKY)` + `@EnableScenarios` instead (`TenantProvisioningIT`).
 
 ---
 
@@ -650,7 +660,7 @@ here and that guard is a lie.
 | 9  | **Unbounded virtual-thread executor** in this repo (§3.4) — bound it against the connection pool, and know that bounding moves the wait onto the publisher's commit path. Full treatment in [virtual_thread_task_execution.md](./virtual_thread_task_execution.md).                                                                  | `@Async`, `@ApplicationModuleListener`                      |
 | 10 | **`MDC` / `SecurityContext` / request scope do not cross the thread hop** unless you install a `TaskDecorator` (or set `spring.task.execution.propagate-context: true` with Micrometer Context Propagation on the classpath).                                                                                                        | `@Async`, `@ApplicationModuleListener`                      |
 | 11 | **The listener id is the method signature.** It defaults to `pkg.Class.method()` and is bean-name independent. Rename the method or the class, or move the package, and every in-flight publication row is orphaned — resubmission logs `Listener ... not found!` and marks them `FAILED`. Pin `id` explicitly on anything deployed. | `@ApplicationModuleListener`, `@TransactionalEventListener` |
-| 12 | **Completion is a separate transaction from your work** (§5.1). A crash between your listener's commit and the `COMPLETED` update re-delivers the event. A registry row is not a distributed transaction.                                                                                                                            | `@ApplicationModuleListener`                                |
+| 12 | **Completion shares your transaction only if the listener has one** (§5.1, 2.2+). With none, a read-only one, or `completion: in-interceptor`, `COMPLETED` is a separate transaction, so a crash between your commit and it re-delivers the event. Side effects outside it (HTTP, a second datasource) are never covered.            | `@ApplicationModuleListener`                                |
 
 ---
 
@@ -739,6 +749,12 @@ JDBC-shaped one may differ (see the open question below). Sources read:
   `spring-modulith-events-jdbc:2.1.0`
 - `AbstractPlatformTransactionManager`, `TransactionSynchronizationManager` — `spring-tx:7.0.9`;
   `DataSourceTransactionManager` — `spring-jdbc:7.0.9`; `HikariConfig` — `com.zaxxer:HikariCP:7.0.2`
+
+Updated on **2026-11-25** for Spring Modulith 2.2.0 (§5.1 completion timing and `ABANDONED`, gotcha 12), again from sources:
+
+- `CompletionTiming`, `CompletionRegisteringAdvisor`, `InTransactionCompletionRegisteringAdvisor`,
+  `CompletionRegisteringBeanPostProcessor`, `DefaultEventPublicationRegistry`, `EventPublicationConfiguration`,
+  `EventPublicationAutoConfiguration`, `ResubmissionProperties` — `spring-modulith-events-core:2.2.0`
 
 Two corrections to [communication_patterns.md](./communication_patterns.md) §3, which states that
 `org.springframework.modulith.ApplicationModuleListener` "is deprecated". That was true on 1.x and is stale

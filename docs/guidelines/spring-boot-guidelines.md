@@ -1,8 +1,8 @@
 # Spring Boot Guidelines
 
-Coding standards and best practices for this learning project on **Spring Boot 4.1.x** + **Spring Framework 7.0.x** + **Java 25**.
+Coding standards and best practices for this learning project on **Spring Boot 4.2.x** + **Spring Framework 7.1.x** + **Java 25**.
 
-> **Baseline (verified against Spring Boot 4.0 release notes):** Spring Framework 7.0, Spring Security 7.0, Jackson 3.0, Hibernate 7.1, Jakarta EE 10 (Servlet 6.1, Validation 3.1).
+> **Baseline (managed by the Spring Boot 4.2.0 BOM):** Spring Framework 7.1, Spring Security 7.2, Jackson 3.1, Hibernate 7.4, Jakarta EE 11 (Servlet 6.1, Validation 3.1).
 
 ## 1. Prefer Constructor Injection
 
@@ -108,7 +108,7 @@ Spin up real databases, brokers, etc. via Testcontainers. Spring Boot's `@Servic
 @SpringBootTest
 class OrderRepoIT {
     @Container @ServiceConnection
-    static PostgreSQLContainer<?> pg = new PostgreSQLContainer<>("postgres:16");
+    static PostgreSQLContainer pg = new PostgreSQLContainer("postgres:18");
 }
 ```
 
@@ -167,7 +167,7 @@ Spring Boot 4 harmonizes starters so most technologies have both a runtime start
 ## 19. Unit Test Tooling
 
 - **JUnit 5/6** (Jupiter).
-- **Mockito (BDDMockito)** — prefer `BDDMockito.given(...)` / `then(...)` over plain `Mockito.when(...)` / `verify(...)`.
+- **Mockito (BDDMockito)** — `BDDMockito.given(...)` / `then(...).should()` only, never plain `Mockito.when(...)` / `verify(...)`; doubles as `@Mock` / `@Spy` / `@Captor` fields under `MockitoExtension`.
 - **AssertJ** for assertions, not raw JUnit assertions.
 - **`@MockitoBean`** for Spring slice/context tests (not the long-deprecated `@MockBean`).
 

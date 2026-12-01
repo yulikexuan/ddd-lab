@@ -16,30 +16,36 @@ import org.jspecify.annotations.NullMarked;
 public class TenantApplicationService {
 
     private final TenantRepository tenantRepository;
+    private final EventPublisher eventPublisher;
 
     public TenantApplicationService(
-            @NonNull TenantRepository tenantRepository) {
+            @NonNull TenantRepository tenantRepository,
+            @NonNull EventPublisher eventPublisher) {
 
         this.tenantRepository = tenantRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public Tenant provisionTenant(@NonNull String name) {
-        final Tenant tenant = new Tenant(
-                tenantRepository.nextIdentity(), name, true);
-        this.tenantRepository.save(tenant);
+
+        final var tenant = Tenant.provision(
+                tenantRepository.nextIdentity(), name);
+        tenantRepository.save(tenant);
+        tenant.domainEvents().forEach(eventPublisher::publish);
+        tenant.clearDomainEvents();
         return tenant;
     }
 
     public Optional<Tenant> tenant(@NonNull TenantId tenantId) {
-        return this.tenantRepository.tenantOfId(tenantId);
+        return tenantRepository.tenantOfId(tenantId);
     }
 
     public void deactivateTenant(@NonNull TenantId tenantId) {
-        final var tenant = this.tenantRepository.tenantOfId(tenantId)
+        final var tenant = tenantRepository.tenantOfId(tenantId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "The tenant does not exist."));
         tenant.deactivate();
-        this.tenantRepository.save(tenant);
+        tenantRepository.save(tenant);
     }
 
 }
